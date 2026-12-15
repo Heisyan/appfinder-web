@@ -1,5 +1,6 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import mockAppsRaw from "@/lib/mock/apps.json";
 import {
   appResultSchema,
@@ -29,6 +30,24 @@ export class SearchApiError extends Error {
 function getApiBaseUrl(): string | null {
   const url = process.env.SEARCH_API_URL?.trim();
   return url ? url.replace(/\/+$/, "") : null;
+}
+
+/** Shared-secret header so the backend accepts calls only from this server. */
+function apiKeyHeaders(): Record<string, string> {
+  const key = process.env.SEARCH_API_KEY?.trim();
+  return key ? { "X-Api-Key": key } : {};
+}
+
+/**
+ * The backend rate-limits per visitor IP. Every request reaches it from this
+ * server, so forward the visitor's IP (set by the hosting proxy).
+ */
+async function clientIpHeaders(): Promise<Record<string, string>> {
+  const h = await headers();
+  const ip =
+    h.get("x-real-ip")?.trim() ||
+    h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return ip ? { "X-Client-IP": ip } : {};
 }
 
 function getMockApps(): AppResult[] {
@@ -164,6 +183,7 @@ export async function searchApps(
   const res = await fetch(url.toString(), {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     cache: "no-store",
+    headers: { ...apiKeyHeaders(), ...(await clientIpHeaders()) },
   });
 
   if (!res.ok) {
@@ -201,6 +221,7 @@ export async function getCategories(): Promise<KategoriItem[]> {
   const res = await fetch(`${baseUrl}/api/kategori`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     next: { revalidate: 300 },
+    headers: apiKeyHeaders(),
   });
 
   if (!res.ok) {
