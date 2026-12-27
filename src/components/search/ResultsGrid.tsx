@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { m } from "motion/react";
 import { layoutSpring, softSpring } from "@/lib/motion";
 import type { AppResult } from "@/lib/schemas";
 import { AppCard } from "./AppCard";
@@ -10,6 +10,10 @@ type ResultsGridProps = {
   apps: AppResult[];
 };
 
+// No AnimatePresence here on purpose. With `cacheComponents`, Next.js keeps this
+// page mounted but hidden after leaving it. When it is shown again with new
+// results, the exit animation of the old cards never finishes, so they stay in
+// the grid at opacity 0 and push the new results below the fold.
 export function ResultsGrid({ apps }: ResultsGridProps) {
   const { isPending } = useSearchNavigation();
 
@@ -19,29 +23,22 @@ export function ResultsGrid({ apps }: ResultsGridProps) {
       transition={{ duration: 0.15 }}
       className="grid grid-cols-1 sm:grid-cols-2 gap-4"
     >
-      <AnimatePresence mode="popLayout" initial={true}>
-        {apps.map((app, idx) => (
-          <m.div
-            key={app.doc_id}
-            layout
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{
-              opacity: 0,
-              scale: 0.96,
-              transition: { duration: 0.15 },
-            }}
-            transition={{
-              layout: layoutSpring,
-              opacity: { ...softSpring, delay: Math.min(idx, 11) * 0.04 },
-              y: { ...softSpring, delay: Math.min(idx, 11) * 0.04 },
-            }}
-            className="min-w-0"
-          >
-            <AppCard app={app} />
-          </m.div>
-        ))}
-      </AnimatePresence>
+      {apps.map((app, idx) => (
+        <m.div
+          key={app.doc_id}
+          layout
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            layout: layoutSpring,
+            opacity: { ...softSpring, delay: Math.min(idx, 11) * 0.04 },
+            y: { ...softSpring, delay: Math.min(idx, 11) * 0.04 },
+          }}
+          className="min-w-0"
+        >
+          <AppCard app={app} />
+        </m.div>
+      ))}
     </m.div>
   );
 }
